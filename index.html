@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Space Invaders - Quiz Científico (6º Ano)</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #000;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      background: #000;
+      border: 1px solid #0a0;
+    }
+
+    #questionBox {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 30, 0, 0.85);
+      padding: 10px;
+      border: 1px solid #0f0;
+      border-radius: 6px;
+      text-align: center;
+      width: 90%;
+      max-width: 500px;
+      color: #0f0;
+      font-size: 14px;
+    }
+
+    #feedback {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      font-weight: bold;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 20px;
+      box-sizing: border-box;
+    }
+
+    #controls > div:first-child {
+      display: flex;
+      gap: 2px;
+    }
+
+    .btn {
+      width: 70px;
+      height: 70px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid #0f0;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      color: #0f0;
+      user-select: none;
+      touch-action: manipulation;
+      font-weight: bold;
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+      background: rgba(0, 255, 255, 0.4);
+    }
+
+    #score {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 20px;
+    }
+
+    #gameOver {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      padding: 20px;
+      border: 2px solid red;
+      border-radius: 10px;
+      text-align: center;
+      display: none;
+    }
+
+    #finalScore {
+      font-size: 24px;
+      color: #0f0;
+      margin-top: 10px;
+    }
+
+    #restartBtn {
+      margin-top: 15px;
+      padding: 10px 20px;
+      background: #0a0;
+      border: none;
+      color: white;
+      font-size: 16px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    #restartBtn:hover {
+      background: #0c0;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">Pontuação: 0</div>
+  <div id="questionBox">
+    <div id="questionText">Carregando pergunta...</div>
+    <div id="optionsText"></div>
+  </div>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  
+  <div id="feedback"></div>
+
+  <div id="gameOver">
+    <div>🎮 GAME OVER</div>
+    <div id="finalScore">Sua pontuação: 0</div>
+    <button id="restartBtn">Recomeçar</button>
+  </div>
+
+  <div id="controls">
+    <div style="display: flex; gap: 2px;">
+      <div class="btn" id="leftBtn">←</div>
+      <div class="btn" id="rightBtn">→</div>
+    </div>
+    <div class="btn" id="fireBtn">🔫</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('score');
+    const questionText = document.getElementById('questionText');
+    const optionsText = document.getElementById('optionsText');
+    const feedbackEl = document.getElementById('feedback');
+    const gameOverDisplay = document.getElementById('gameOver');
+    const finalScoreDisplay = document.getElementById('finalScore');
+    const restartBtn = document.getElementById('restartBtn');
+    const leftBtn = document.getElementById('leftBtn');
+    const rightBtn = document.getElementById('rightBtn');
+    const fireBtn = document.getElementById('fireBtn');
+
+    let player = {
+      x: canvas.width / 2 - 20,
+      y: canvas.height - 50,
+      width: 40,
+      height: 30,
+      speed: 5,
+      dx: 0,
+      pulse: 0
+    };
+
+    let bullets = [];
+    const bulletSpeed = 7;
+    let particles = [];
+    let enemies = [];
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+
+    // 🌟 ✅ BANCO DE PERGUNTAS — 35 QUESTÕES DE CIÊNCIAS DO 6º ANO
+    const questions = [
+      // Ser Vivo x Não Vivo
+      { q: "O que é um ser vivo?", o: ["A) Um objeto que não se move", "B) Um ser que nasce, cresce, se reproduz e morre", "C) Uma pedra", "D) Um brinquedo", "E) Um livro"], c: 'B' },
+      { q: "Qual desses é um ser não vivo?", o: ["A) Cachorro", "B) Árvore", "C) Água", "D) Bactéria", "E) Humano"], c: 'C' },
+
+      // Classificação dos Seres Vivos
+      { q: "Qual reino inclui os animais?", o: ["A) Fungi", "B) Monera", "C) Animal", "D) Protista", "E) Plantae"], c: 'C' },
+      { q: "Qual reino inclui as plantas?", o: ["A) Animal", "B) Plantae", "C) Fungi", "D) Monera", "E) Protista"], c: 'B' },
+      { q: "Fungos como o cogumelo pertencem a qual reino?", o: ["A) Animal", "B) Plantae", "C) Fungi", "D) Monera", "E) Protista"], c: 'C' },
+      { q: "As bactérias são seres:", o: ["A) Multicelulares", "B) Procariontes", "C) Animais", "D) Plantas", "E) Fungos"], c: 'B' },
+      { q: "O que é um ser unicelular?", o: ["A) Um ser feito de muitas células", "B) Um ser feito de uma única célula", "C) Um ser que não respira", "D) Um ser que vive no mar", "E) Um ser que não cresce"], c: 'B' },
+
+      // Ecologia e Cadeia Alimentar
+      { q: "O que é um produtor?", o: ["A) Um animal que come outros", "B) Um ser que faz fotossíntese", "C) Um fungo que decompõe", "D) Um predador", "E) Um ser que vive em cavernas"], c: 'B' },
+      { q: "O que é um consumidor?", o: ["A) Um ser que produz seu próprio alimento", "B) Um ser que come outros seres", "C) Um ser que vive na água", "D) Um ser que faz fotossíntese", "E) Um ser que não se move"], c: 'B' },
+      { q: "O que é um decompositor?", o: ["A) Um animal que caça", "B) Um ser que transforma matéria morta em nutrientes", "C) Uma planta", "D) Um vírus", "E) Um mineral"], c: 'B' },
+      { q: "O que é uma cadeia alimentar?", o: ["A) Uma lista de animais", "B) A sequência de quem come quem", "C) Um tipo de planta", "D) Um ciclo da água", "E) Um tipo de solo"], c: 'B' },
+
+      // Biomas e Ecossistemas
+      { q: "Qual é o maior bioma do Brasil?", o: ["A) Cerrado", "B) Caatinga", "C) Pantanal", "D) Amazônia", "E) Mata Atlântica"], c: 'D' },
+      { q: "Qual bioma tem muitas árvores altas e é muito chuvoso?", o: ["A) Cerrado", "B) Caatinga", "C) Amazônia", "D) Pampas", "E) Deserto"], c: 'C' },
+      { q: "O que é um ecossistema?", o: ["A) Um tipo de animal", "B) Conjunto de seres vivos e o ambiente onde vivem", "C) Uma cidade", "D) Um rio", "E) Um solo"], c: 'B' },
+
+      // Recursos Naturais
+      { q: "Qual desses é um recurso natural renovável?", o: ["A) Petróleo", "B) Carvão", "C) Água", "D) Gás natural", "E) Minério de ferro"], c: 'C' },
+      { q: "Qual desses é um recurso não renovável?", o: ["A) Sol", "B) Vento", "C) Petróleo", "D) Água", "E) Planta"], c: 'C' },
+      { q: "O que é preservar o meio ambiente?", o: ["A) Jogar lixo no chão", "B) Usar menos recursos e não poluir", "C) Queimar madeira", "D) Pintar árvores", "E) Comprar mais plástico"], c: 'B' },
+
+      // Ciclo da Água
+      { q: "O que é evaporação?", o: ["A) A água vira gelo", "B) A água vira nuvem", "C) A água vira vapor", "D) A água cai como chuva", "E) A água é absorvida pelo solo"], c: 'C' },
+      { q: "O que é condensação?", o: ["A) A água vira vapor", "B) A água vira nuvem", "C) A água cai como chuva", "D) A água é absorvida", "E) A água vira gelo"], c: 'B' },
+      { q: "O que é precipitação?", o: ["A) A água vira vapor", "B) A água vira nuvem", "C) A água cai como chuva, neve ou granizo", "D) A água é absorvida", "E) A água evapora"], c: 'C' },
+
+      // Poluição e Sustentabilidade
+      { q: "O que é poluição?", o: ["A) Limpar o ar", "B) Jogar lixo e substâncias que prejudicam o meio ambiente", "C) Plantar árvores", "D) Reciclar", "E) Economizar água"], c: 'B' },
+      { q: "O que é reciclagem?", o: ["A) Jogar lixo no lixo", "B) Reutilizar materiais para fazer novos produtos", "C) Queimar plástico", "D) Desmatamento", "E) Poluir rios"], c: 'B' },
+      { q: "Qual desses ajuda a preservar o planeta?", o: ["A) Usar sacolas plásticas", "B) Ligar luzes sem necessidade", "C) Separar o lixo para reciclar", "D) Jogar óleo no rio", "E) Desmatamento"], c: 'C' },
+
+      // Vírus e Bactérias
+      { q: "O que é um vírus?", o: ["A) Um ser vivo que se reproduz sozinho", "B) Um agente que só se replica dentro de células", "C) Um tipo de planta", "D) Um fungo", "E) Um animal"], c: 'B' },
+      { q: "Qual desses é causado por bactérias?", o: ["A) Gripe", "B) Covid-19", "C) Tuberculose", "D) Sarampo", "E) Dengue"], c: 'C' },
+      { q: "O que são bactérias benéficas?", o: ["A) Bactérias que causam doenças", "B) Bactérias que ajudam na digestão e na produção de alimentos", "C) Bactérias que vivem no ar", "D) Bactérias que fazem chuva", "E) Bactérias que são grandes"], c: 'B' },
+      { q: "Qual é a principal diferença entre bactérias e vírus?", o: ["A) Bactérias são maiores e vivas; vírus não são considerados vivos", "B) Vírus são maiores que bactérias", "C) Bactérias não têm DNA", "D) Vírus se reproduzem sozinhos", "E) Bactérias são invisíveis"], c: 'A' },
+
+      // Célula
+      { q: "O que é a célula?", o: ["A) Um tipo de animal", "B) A unidade básica de todos os seres vivos", "C) Um tipo de planta", "D) Um tipo de solo", "E) Um tipo de gás"], c: 'B' },
+      { q: "Qual parte da célula controla o que entra e sai?", o: ["A) Núcleo", "B) Mitocôndria", "C) Membrana", "D) Citoplasma", "E) Parede celular"], c: 'C' },
+      { q: "Qual parte da célula contém o DNA?", o: ["A) Membrana", "B) Citoplasma", "C) Núcleo", "D) Parede celular", "E) Vacúolo"], c: 'C' },
+      { q: "O que é o citoplasma?", o: ["A) O líquido dentro da célula onde acontecem reações", "B) O núcleo da célula", "C) A parede da célula", "D) O DNA", "E) A membrana"], c: 'A' },
+      { q: "Qual desses seres é pluricelular?", o: ["A) Bactéria", "B) Protozoário", "C) Cachorro", "D) Alga unicelular", "E) Vírus"], c: 'C' }
+    ];
+
+    let score = 0;
+    let currentQuestion = null;
+    let gameRunning = true;
+
+    function showFeedback(text, color = '#fff') {
+      feedbackEl.textContent = text;
+      feedbackEl.style.color = color;
+      feedbackEl.style.opacity = '1';
+      setTimeout(() => {
+        feedbackEl.style.opacity = '0';
+      }, 1200);
+    }
+
+    function createExplosion(x, y) {
+      const colors = ['#ff9000', '#ff5500', '#ff2200', '#ffffff', '#ffcc00'];
+      const particleCount = 80;
+      for (let i = 0; i < particleCount; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 4 + 1;
+        const size = Math.random() * 4 + 1;
+        const life = Math.random() * 60 + 30;
+        particles.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: size,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: life,
+          maxLife: life
+        });
+      }
+    }
+
+    function updateParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.05;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        const alpha = p.life / p.maxLife;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPlayer() {
+      const x = player.x;
+      const y = player.y;
+
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.ellipse(x + player.width / 2, y + player.height + 10, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      const gradient = ctx.createLinearGradient(x, y, x, y + player.height);
+      gradient.addColorStop(0, '#e0e0ff');
+      gradient.addColorStop(0.5, '#ffffff');
+      gradient.addColorStop(1, '#b0b0ff');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.moveTo(x + player.width / 2, y);
+      ctx.lineTo(x, y + player.height);
+      ctx.lineTo(x + player.width, y + player.height);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y + player.height - 3);
+      ctx.lineTo(x - 8, y + player.height + 12);
+      ctx.lineTo(x, y + player.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + player.width, y + player.height - 3);
+      ctx.lineTo(x + player.width + 8, y + player.height + 12);
+      ctx.lineTo(x + player.width, y + player.height);
+      ctx.stroke();
+
+      player.pulse += 0.1;
+      const pulseIntensity = 0.5 + 0.5 * Math.sin(player.pulse);
+      ctx.fillStyle = `rgba(0, 180, 255, ${pulseIntensity})`;
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y + player.height);
+      ctx.lineTo(x + 12, y + player.height + 10);
+      ctx.lineTo(x + 16, y + player.height);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + player.width - 8, y + player.height);
+      ctx.lineTo(x + player.width - 12, y + player.height + 10);
+      ctx.lineTo(x + player.width - 16, y + player.height);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#0f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + player.width / 2, y - 5);
+      ctx.lineTo(x + player.width / 2, y - 12);
+      ctx.stroke();
+      ctx.fillStyle = '#0f0';
+      ctx.beginPath();
+      ctx.arc(x + player.width / 2, y - 13, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function loadQuestion() {
+      const q = questions[Math.floor(Math.random() * questions.length)];
+      currentQuestion = q;
+      questionText.textContent = q.q;
+      optionsText.innerHTML = q.o.join('<br>');
+    }
+
+    function spawnEnemies() {
+      enemies = [];
+      for (let i = 0; i < 5; i++) {
+        enemies.push({
+          x: 30 + i * 70,
+          y: Math.random() * 100,
+          width: 30,
+          height: 30,
+          speedX: (Math.random() - 0.5) * 2,
+          speedY: 0.4 + Math.random() * 0.3,
+          letter: letters[i]
+        });
+      }
+    }
+
+    function drawBullets() {
+      for (let b of bullets) {
+        ctx.fillStyle = '#0f0';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0ff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x, b.y + 12);
+        ctx.stroke();
+      }
+    }
+
+    function drawEnemy(e) {
+      ctx.fillStyle = '#0a0';
+      ctx.beginPath();
+      ctx.arc(e.x + e.width / 2, e.y + e.height / 2, e.width / 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#0a0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(e.x + e.width / 3, e.y + e.height / 3);
+      ctx.lineTo(e.x + e.width / 3 - 6, e.y + e.height / 4 - 4);
+      ctx.moveTo(e.x + 2 * e.width / 3, e.y + e.height / 3);
+      ctx.lineTo(e.x + 2 * e.width / 3 + 6, e.y + e.height / 4 - 4);
+      ctx.stroke();
+
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(e.x + e.width / 3, e.y + e.height / 3, 4, 0, Math.PI * 2);
+      ctx.arc(e.x + 2 * e.width / 3, e.y + e.height / 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(e.x + e.width / 4, e.y + 2 * e.height / 3);
+      ctx.lineTo(e.x + 3 * e.width / 4, e.y + 2 * e.height / 3);
+      ctx.stroke();
+
+      ctx.font = 'bold 14px Arial';
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.letter, e.x + e.width / 2, e.y + e.height / 2 + 5);
+    }
+
+    function updatePlayer() {
+      player.x += player.dx;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+    }
+
+    function updateBullets() {
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].y -= bulletSpeed;
+        if (bullets[i].y < 0) bullets.splice(i, 1);
+      }
+    }
+
+    function updateEnemies() {
+      for (let e of enemies) {
+        e.x += e.speedX;
+        if (e.x <= 0 || e.x + e.width >= canvas.width) e.speedX *= -1;
+        if (e.y < player.y) e.y += e.speedY;
+
+        if (
+          e.x < player.x + player.width &&
+          e.x + e.width > player.x &&
+          e.y < player.y + player.height &&
+          e.y + e.height > player.y
+        ) {
+          createExplosion(player.x + player.width / 2, player.y + player.height / 2);
+          showFeedback("Errado! Fim de jogo.", 'red');
+          setTimeout(endGame, 600);
+        }
+      }
+    }
+
+    function detectCollisions() {
+      for (let b of bullets) {
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          let e = enemies[i];
+          if (
+            b.x < e.x + e.width &&
+            b.x + 3 > e.x &&
+            b.y < e.y + e.height &&
+            b.y + 12 > e.y
+          ) {
+            bullets.splice(bullets.indexOf(b), 1);
+            createExplosion(e.x + e.width / 2, e.y + e.height / 2);
+
+            if (e.letter === currentQuestion.c) {
+              showFeedback("Correto!", '#0f0');
+              score += 100;
+              scoreDisplay.textContent = `Pontuação: ${score}`;
+              setTimeout(() => {
+                loadQuestion();
+                spawnEnemies();
+              }, 600);
+            } else {
+              showFeedback("Errado! Fim de jogo.", 'red');
+              setTimeout(endGame, 600);
+            }
+          }
+        }
+      }
+    }
+
+    function endGame() {
+      gameRunning = false;
+      finalScoreDisplay.textContent = `Sua pontuação: ${score}`;
+      gameOverDisplay.style.display = 'block';
+    }
+
+    function resetGame() {
+      player.x = canvas.width / 2 - 20;
+      player.dx = 0;
+      bullets = [];
+      particles = [];
+      score = 0;
+      scoreDisplay.textContent = 'Pontuação: 0';
+      gameOverDisplay.style.display = 'none';
+      gameRunning = true;
+      loadQuestion();
+      spawnEnemies();
+      gameLoop();
+    }
+
+    function gameLoop() {
+      if (!gameRunning) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawPlayer();
+      drawBullets();
+      enemies.forEach(drawEnemy);
+      drawParticles();
+
+      updatePlayer();
+      updateBullets();
+      updateEnemies();
+      detectCollisions();
+      updateParticles();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function shoot() {
+      if (!gameRunning) return;
+      bullets.push({ x: player.x + player.width / 2, y: player.y });
+    }
+
+    leftBtn.addEventListener('touchstart', e => { e.preventDefault(); player.dx = -player.speed; });
+    leftBtn.addEventListener('touchend', e => { e.preventDefault(); if (player.dx < 0) player.dx = 0; });
+    rightBtn.addEventListener('touchstart', e => { e.preventDefault(); player.dx = player.speed; });
+    rightBtn.addEventListener('touchend', e => { e.preventDefault(); if (player.dx > 0) player.dx = 0; });
+    fireBtn.addEventListener('touchstart', e => { e.preventDefault(); shoot(); });
+
+    leftBtn.addEventListener('mousedown', () => { player.dx = -player.speed; });
+    leftBtn.addEventListener('mouseup', () => { if (player.dx < 0) player.dx = 0; });
+    rightBtn.addEventListener('mousedown', () => { player.dx = player.speed; });
+    rightBtn.addEventListener('mouseup', () => { if (player.dx > 0) player.dx = 0; });
+    fireBtn.addEventListener('mousedown', shoot);
+
+    restartBtn.addEventListener('click', resetGame);
+
+    loadQuestion();
+    spawnEnemies();
+    gameLoop();
+  </script>
+</body>
+</html>
